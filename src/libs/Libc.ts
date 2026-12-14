@@ -31,15 +31,11 @@ export class Libc {
             this._system_property_get = new NativeFunction(exportPtr, 'int', ['pointer', 'pointer']);
         }
 
-        let value = this.malloc(PROP_VALUE_MAX);
+        let value = Memory.alloc(PROP_VALUE_MAX);
 
         this._system_property_get!(prop.ptr(), value);
 
-        let result = value.readUtf8String();
-
-        this.free(value);
-
-        return result!;
+        return value.readUtf8String()!;
     }
 
     static sysctlbyname(name: string): string {
@@ -50,9 +46,16 @@ export class Libc {
             this._sysctlbyname = new NativeFunction(exportPtr, 'int', ['pointer', 'pointer', 'pointer', 'pointer', 'size_t']);
         }
 
-        let value = this.malloc(PROP_VALUE_MAX);
-        let lengthPtr = this.malloc(8); // 8 - size_t
-        lengthPtr.writeInt(PROP_VALUE_MAX);
+        let value = Memory.alloc(PROP_VALUE_MAX);
+        let lengthPtr = Memory.alloc(Process.pointerSize); // 8 - size_t
+        let lengthPtr = Memory.alloc(Process.pointerSize);
+        if (Process.pointerSize == 8) {
+            lengthPtr.writeU64(PROP_VALUE_MAX);
+        } else if (Process.pointerSize == 4) {
+            lengthPtr.writeU32(PROP_VALUE_MAX);
+        } else {
+            console.error("Libc.sysctlbyname:", "this shouldn't happen... right?");
+        }
 
         let resultStr = "";
 
@@ -60,9 +63,6 @@ export class Libc {
         if (result != -1) {
             resultStr = value.readUtf8String()!;
         }
-
-        this.free(value);
-        this.free(lengthPtr);
 
         return resultStr;
     }
